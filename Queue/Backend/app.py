@@ -5,12 +5,7 @@ import queue_manager as qm
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 FRONTEND_DIR = os.path.abspath(os.path.join(BASE_DIR, "..", "Frontend"))
 
-app = Flask(
-    __name__,
-    template_folder=FRONTEND_DIR,
-    static_folder=FRONTEND_DIR,
-    static_url_path="/static",
-)
+app = Flask(__name__, template_folder=FRONTEND_DIR)
 
 
 @app.route("/")
