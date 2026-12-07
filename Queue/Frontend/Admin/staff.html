@@ -49,6 +49,25 @@
     .qr-box img { width: 164px; height: 164px; display: block; margin: 0 auto 10px; }
     .qr-title { font-size: 0.9rem; font-weight: 600; }
     .qr-url { font-size: 0.75rem; color: #6b7280; word-break: break-all; margin-top: 4px; }
+    .walkin-bar {
+      display: flex; gap: 8px; padding-bottom: 16px; margin-bottom: 16px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    .walkin-bar input {
+      flex: 1; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px;
+      font-size: 0.9rem; outline: none;
+    }
+    .walkin-bar input:focus, .walkin-bar select:focus { border-color: #111827; }
+    .walkin-bar select {
+      padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px;
+      background: #ffffff; font-size: 0.9rem; outline: none;
+    }
+    .walkin-bar button {
+      padding: 8px 14px; border: none; border-radius: 6px;
+      background: #111827; color: #ffffff; font-size: 0.88rem; font-weight: 500;
+      cursor: pointer; white-space: nowrap;
+    }
+    .walkin-bar button:hover { background: #1f2937; }
     .table-header {
       display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;
     }
@@ -96,6 +115,15 @@
       </div>
 
       <div class="card">
+        <div class="walkin-bar">
+          <input type="text" id="walkin-name" placeholder="Add walk-in name (optional)" onkeydown="if(event.key==='Enter') addWalkin()" />
+          <select id="walkin-priority">
+            <option value="1">Standard</option>
+            <option value="2">Priority</option>
+          </select>
+          <button onclick="addWalkin()">+ Add Token</button>
+        </div>
+
         <div class="table-header">
           <h2>Waiting List</h2>
         </div>
@@ -135,6 +163,21 @@
       document.querySelectorAll(".elapsed-cell").forEach(el => {
         el.innerText = formatElapsed(el.dataset.joined);
       });
+    }
+
+    async function addWalkin() {
+      const nameInput = document.getElementById("walkin-name");
+      const name = nameInput.value.trim() || "Walk-in";
+      const priority = parseInt(document.getElementById("walkin-priority").value);
+
+      await fetch("/join", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, priority })
+      });
+
+      nameInput.value = "";
+      refreshQueue();
     }
 
     async function refreshQueue() {
