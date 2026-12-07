@@ -21,7 +21,7 @@ def user_page():
 @app.route("/staff")
 @app.route("/admin")
 def staff_page():
-    return render_template("Admin/Admin.html")
+    return render_template("Admin/staff.html")
 
 
 @app.route("/join", methods=["POST"])
