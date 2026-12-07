@@ -29,9 +29,10 @@ will be, and crowded waiting areas.
 
 ## Tech Stack
 
-- Backend:
-- Frontend: 
-- Database: 
+- Backend: Python, Flask (Rest API)
+- Frontend: HTML, CSS, Vanilla JavaScript (Fetch API)
+- Database: Local JSON file storage (`queue_data.json`)
+- External API: QRServer API (for dynamic QR code generation)
 
 
 ## Future Scope
