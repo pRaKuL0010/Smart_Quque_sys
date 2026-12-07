@@ -1,7 +1,16 @@
+import os
 from flask import Flask, render_template, request, jsonify, redirect
 import queue_manager as qm
 
-app = Flask(__name__)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+FRONTEND_DIR = os.path.abspath(os.path.join(BASE_DIR, "..", "Frontend"))
+
+app = Flask(
+    __name__,
+    template_folder=FRONTEND_DIR,
+    static_folder=FRONTEND_DIR,
+    static_url_path="/static",
+)
 
 
 @app.route("/")
@@ -11,12 +20,13 @@ def home():
 
 @app.route("/user")
 def user_page():
-    return render_template("user.html")
+    return render_template("Client/user.html")
 
 
 @app.route("/staff")
+@app.route("/admin")
 def staff_page():
-    return render_template("staff.html")
+    return render_template("Admin/Admin.html")
 
 
 @app.route("/join", methods=["POST"])
@@ -45,6 +55,12 @@ def leave_queue():
     token_id = body.get("token_id")
     qm.remove_ticket(token_id)
     return jsonify({"status": "removed", "token_id": token_id})
+
+
+@app.route("/reset", methods=["POST"])
+def reset_queue():
+    qm.reset_queue()
+    return jsonify({"status": "reset"})
 
 
 if __name__ == "__main__":

@@ -2,7 +2,8 @@ import json
 import os
 from models import create_ticket
 
-DATA_FILE = "queue_data.json"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_FILE = os.path.join(BASE_DIR, "queue_data.json")
 AVG_SERVICE_MINS = 2
 
 
@@ -19,7 +20,6 @@ def save_data(data):
 
 
 def _recalculate(data):
-    # Priority users (2) first, then Standard (1), ordered by arrival time
     data["queue"].sort(key=lambda t: (-t["priority"], t["joined_at"]))
     for index, ticket in enumerate(data["queue"]):
         ticket["eta_minutes"] = (index + 1) * AVG_SERVICE_MINS
@@ -60,3 +60,7 @@ def remove_ticket(token_id):
     _recalculate(data)
     save_data(data)
     return token_id
+
+
+def reset_queue():
+    save_data({"counter": 0, "serving": None, "queue": []})
