@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Queue - Join</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body {
+      margin: 0; min-height: 100vh; background: #0f172a; color: #f8fafc;
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .card {
+      background: #1e293b; width: 100%; max-width: 400px; padding: 28px;
+      border-radius: 16px; box-shadow: 0 12px 30px rgba(0,0,0,0.4); text-align: center;
+    }
+    h1 { margin: 0 0 6px; font-size: 1.6rem; color: #38bdf8; }
+    p.sub { margin: 0 0 24px; color: #94a3b8; font-size: 0.95rem; }
+    input, select {
+      width: 100%; padding: 12px 14px; margin-bottom: 14px; border-radius: 10px;
+      border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 1rem;
+    }
+    button {
+      width: 100%; padding: 14px; border: none; border-radius: 10px;
+      background: #38bdf8; color: #0f172a; font-size: 1rem; font-weight: 700;
+      cursor: pointer; transition: 0.2s;
+    }
+    button:hover { background: #0ea5e9; }
+    .btn-leave {
+      margin-top: 16px; background: transparent; color: #f87171;
+      border: 1px solid #ef4444;
+    }
+    .btn-leave:hover { background: #ef4444; color: #ffffff; }
+    .hidden { display: none; }
+    .token-box {
+      background: #0f172a; border: 2px solid #38bdf8; border-radius: 14px;
+      padding: 20px; margin: 18px 0;
+    }
+    .token-label { font-size: 0.85rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; }
+    .token-num { font-size: 3rem; font-weight: 800; color: #38bdf8; margin: 6px 0; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+    .stat { background: #0f172a; padding: 12px; border-radius: 10px; }
+    .stat small { display: block; color: #94a3b8; font-size: 0.8rem; }
+    .stat strong { font-size: 1.2rem; color: #f8fafc; }
+    .turn-banner {
+      background: #22c55e; color: #052e16; font-weight: 700;
+      padding: 12px; border-radius: 10px; margin-top: 16px;
+    }
+    .left-msg {
+      background: #334155; color: #f8fafc; padding: 14px;
+      border-radius: 10px; margin-bottom: 16px; font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Smart Queue</h1>
+    <p class="sub">Skip the line. Track your turn live.</p>
+
+    <!-- Join Form -->
+    <div id="join-section">
+      <div id="left-msg" class="left-msg hidden">
+        You left the queue. Your spot has been freed for others.
+      </div>
+      <input type="text" id="name" placeholder="Your Name (optional)" />
+      <select id="priority">
+        <option value="1">Standard Queue</option>
+        <option value="2">Priority (Urgent / Senior)</option>
+      </select>
+      <button onclick="joinQueue()">Join Queue</button>
+    </div>
+
+    <!-- Ticket Status View -->
+    <div id="ticket-section" class="hidden">
+      <div class="token-box">
+        <div class="token-label">Your Token</div>
+        <div class="token-num" id="token-id">--</div>
+        <div id="joined-at" style="color:#94a3b8; font-size:0.85rem;">Joined at --</div>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <small>People Ahead</small>
+          <strong id="ahead-count">--</strong>
+        </div>
+        <div class="stat">
+          <small>Estimated Wait</small>
+          <strong id="eta-mins">-- mins</strong>
+        </div>
+      </div>
+
+      <div id="turn-banner" class="turn-banner hidden">
+        It's your turn! Please proceed to the counter.
+      </div>
+
+      <button id="leave-btn" class="btn-leave" onclick="leaveQueue()">Leave Queue</button>
+    </div>
+  </div>
+
+  <script>
+    let myToken = null;
+    let pollInterval = null;
+
+    async function joinQueue() {
+      const name = document.getElementById("name").value.trim() || "Guest";
+      const priority = parseInt(document.getElementById("priority").value);
+
+      const res = await fetch("/join", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, priority })
+      });
+      const data = await res.json();
+
+      myToken = data.token_id;
+      document.getElementById("token-id").innerText = data.token_id;
+      document.getElementById("joined-at").innerText = "Joined at " + data.arrival_display;
+      document.getElementById("left-msg").classList.add("hidden");
+      document.getElementById("turn-banner").classList.add("hidden");
+      document.getElementById("leave-btn").classList.remove("hidden");
+      document.getElementById("join-section").classList.add("hidden");
+      document.getElementById("ticket-section").classList.remove("hidden");
+
+      updateStatus();
+      pollInterval = setInterval(updateStatus, 2500);
+    }
+
+    async function updateStatus() {
+      if (!myToken) return;
+      const res = await fetch("/status");
+      const data = await res.json();
+
+      if (data.serving && data.serving.token_id === myToken) {
+        document.getElementById("ahead-count").innerText = "0";
+        document.getElementById("eta-mins").innerText = "Now";
+        document.getElementById("turn-banner").classList.remove("hidden");
+        document.getElementById("leave-btn").classList.add("hidden");
+        clearInterval(pollInterval);
+        return;
+      }
+
+      const index = data.queue.findIndex(t => t.token_id === myToken);
+      if (index !== -1) {
+        document.getElementById("ahead-count").innerText = index;
+        document.getElementById("eta-mins").innerText = data.queue[index].eta_minutes + " mins";
+      }
+    }
+
+    async function leaveQueue() {
+      if (!myToken) return;
+      await fetch("/leave", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token_id: myToken })
+      });
+
+      clearInterval(pollInterval);
+      myToken = null;
+      document.getElementById("ticket-section").classList.add("hidden");
+      document.getElementById("join-section").classList.remove("hidden");
+      document.getElementById("left-msg").classList.remove("hidden");
+    }
+  </script>
+</body>
+</html>
