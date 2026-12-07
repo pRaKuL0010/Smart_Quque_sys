@@ -11,7 +11,7 @@
       display: flex; align-items: center; justify-content: center; padding: 20px;
     }
     .container {
-      background: #ffffff; width: 100%; max-width: 380px; padding: 28px;
+      background: #ffffff; width: 100%; max-width: 400px; padding: 28px;
       border: 1px solid #e5e7eb; border-radius: 8px;
     }
     h1 { margin: 0 0 4px; font-size: 1.35rem; font-weight: 600; letter-spacing: -0.02em; }
@@ -40,24 +40,45 @@
     .hidden { display: none; }
     .token-box {
       border: 1px solid #e5e7eb; background: #f9fafb; border-radius: 6px;
-      padding: 20px; text-align: center; margin-bottom: 16px;
+      padding: 18px; text-align: center; margin-bottom: 14px;
     }
     .token-label { font-size: 0.75rem; color: #6b7280; text-transform: uppercase; letter-spacing: 0.05em; }
     .token-num {
-      font-size: 3rem; font-weight: 700; color: #111827; margin: 4px 0;
+      font-size: 2.8rem; font-weight: 700; color: #111827; margin: 4px 0;
       font-variant-numeric: tabular-nums;
     }
     .joined-at { font-size: 0.82rem; color: #6b7280; }
-    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
     .stat {
-      border: 1px solid #e5e7eb; border-radius: 6px; padding: 12px; text-align: center;
+      border: 1px solid #e5e7eb; border-radius: 6px; padding: 10px 6px; text-align: center;
     }
-    .stat small { display: block; color: #6b7280; font-size: 0.78rem; margin-bottom: 2px; }
-    .stat strong { font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .stat small { display: block; color: #6b7280; font-size: 0.72rem; margin-bottom: 3px; }
+    .stat strong { font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .ahead-box {
+      border: 1px solid #e5e7eb; border-radius: 6px; padding: 14px;
+      background: #ffffff; text-align: left;
+    }
+    .ahead-title {
+      font-size: 0.75rem; font-weight: 600; color: #6b7280;
+      text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 10px;
+    }
+    .ahead-list { list-style: none; padding: 0; margin: 0; max-height: 160px; overflow-y: auto; }
+    .ahead-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 7px 0; border-bottom: 1px solid #f3f4f6; font-size: 0.88rem;
+    }
+    .ahead-item:last-child { border-bottom: none; }
+    .ahead-token { font-weight: 600; font-variant-numeric: tabular-nums; margin-right: 8px; }
+    .tag {
+      font-size: 0.72rem; padding: 2px 6px; border-radius: 4px; font-weight: 500;
+    }
+    .tag-serving { background: #dcfce7; color: #166534; }
+    .tag-pri { background: #fef3c7; color: #92400e; }
+    .tag-std { background: #f3f4f6; color: #4b5563; }
     .turn-banner {
       background: #f0fdf4; border: 1px solid #86efac; color: #166534;
       font-size: 0.9rem; font-weight: 500; padding: 12px; border-radius: 6px;
-      margin-top: 16px; text-align: center;
+      margin-top: 14px; text-align: center;
     }
     .left-msg {
       background: #f3f4f6; color: #374151; padding: 10px 12px;
@@ -95,13 +116,24 @@
 
       <div class="stats">
         <div class="stat">
-          <small>People ahead</small>
+          <small>Ahead</small>
           <strong id="ahead-count">--</strong>
         </div>
         <div class="stat">
-          <small>Est. wait</small>
+          <small>In Queue</small>
+          <strong id="elapsed-time">00:00</strong>
+        </div>
+        <div class="stat">
+          <small>Est. Wait</small>
           <strong id="eta-mins">-- mins</strong>
         </div>
+      </div>
+
+      <div id="ahead-box" class="ahead-box">
+        <div class="ahead-title">In Front of You</div>
+        <ul id="ahead-list" class="ahead-list">
+          <li class="ahead-item" style="color:#6b7280;">Loading...</li>
+        </ul>
       </div>
 
       <div id="turn-banner" class="turn-banner hidden">
@@ -114,7 +146,17 @@
 
   <script>
     let myToken = null;
+    let myJoinedAt = null;
     let pollInterval = null;
+    let timerInterval = null;
+
+    function formatElapsed(isoString) {
+      if (!isoString) return "00:00";
+      const diffSec = Math.max(0, Math.floor((Date.now() - new Date(isoString).getTime()) / 1000));
+      const mins = Math.floor(diffSec / 60);
+      const secs = diffSec % 60;
+      return String(mins).padStart(2, "0") + ":" + String(secs).padStart(2, "0");
+    }
 
     async function joinQueue() {
       const name = document.getElementById("name").value.trim() || "Guest";
@@ -128,16 +170,22 @@
       const data = await res.json();
 
       myToken = data.token_id;
+      myJoinedAt = data.joined_at;
       document.getElementById("token-id").innerText = data.token_id;
       document.getElementById("joined-at").innerText = "Joined at " + data.arrival_display;
+      document.getElementById("elapsed-time").innerText = "00:00";
       document.getElementById("left-msg").classList.add("hidden");
       document.getElementById("turn-banner").classList.add("hidden");
+      document.getElementById("ahead-box").classList.remove("hidden");
       document.getElementById("leave-btn").classList.remove("hidden");
       document.getElementById("join-section").classList.add("hidden");
       document.getElementById("ticket-section").classList.remove("hidden");
 
       updateStatus();
       pollInterval = setInterval(updateStatus, 2500);
+      timerInterval = setInterval(() => {
+        document.getElementById("elapsed-time").innerText = formatElapsed(myJoinedAt);
+      }, 1000);
     }
 
     async function updateStatus() {
@@ -148,16 +196,46 @@
       if (data.serving && data.serving.token_id === myToken) {
         document.getElementById("ahead-count").innerText = "0";
         document.getElementById("eta-mins").innerText = "Now";
+        document.getElementById("ahead-box").classList.add("hidden");
         document.getElementById("turn-banner").classList.remove("hidden");
         document.getElementById("leave-btn").classList.add("hidden");
         clearInterval(pollInterval);
+        clearInterval(timerInterval);
         return;
       }
 
       const index = data.queue.findIndex(t => t.token_id === myToken);
       if (index !== -1) {
         document.getElementById("ahead-count").innerText = index;
-        document.getElementById("eta-mins").innerText = data.queue[index].eta_minutes + " mins";
+        document.getElementById("eta-mins").innerText = data.queue[index].eta_minutes + "m";
+
+        const aheadPeople = data.queue.slice(0, index);
+        const listEl = document.getElementById("ahead-list");
+        let rows = [];
+
+        if (data.serving) {
+          rows.push(`
+            <li class="ahead-item">
+              <span><span class="ahead-token">${data.serving.token_id}</span>${data.serving.name}</span>
+              <span class="tag tag-serving">Serving</span>
+            </li>
+          `);
+        }
+
+        if (aheadPeople.length === 0) {
+          rows.push(`<li class="ahead-item" style="color:#166534; font-weight:500;">You are next in line.</li>`);
+        } else {
+          aheadPeople.forEach(t => {
+            rows.push(`
+              <li class="ahead-item">
+                <span><span class="ahead-token">${t.token_id}</span>${t.name}</span>
+                <span class="tag ${t.priority > 1 ? 'tag-pri' : 'tag-std'}">${t.priority > 1 ? 'Priority' : 'Waiting'}</span>
+              </li>
+            `);
+          });
+        }
+
+        listEl.innerHTML = rows.join("");
       }
     }
 
@@ -170,7 +248,9 @@
       });
 
       clearInterval(pollInterval);
+      clearInterval(timerInterval);
       myToken = null;
+      myJoinedAt = null;
       document.getElementById("ticket-section").classList.add("hidden");
       document.getElementById("join-section").classList.remove("hidden");
       document.getElementById("left-msg").classList.remove("hidden");
