@@ -1,26 +1,6 @@
 {
-  "counter": 2,
-  "serving": {
-    "token_id": "A-02",
-    "name": "Walk-in",
-    "priority": 1,
-    "joined_at": "2026-12-08T00:39:30.806430",
-    "arrival_display": "12:39 AM",
-    "eta_minutes": 2,
-    "wait_display": "1s"
-  },
+  "counter": 0,
+  "serving": null,
   "queue": [],
-  "history": [
-    {
-      "token_id": "A-01",
-      "name": "Guest",
-      "priority": 1,
-      "joined_at": "2026-12-08T00:39:18.463651",
-      "arrival_display": "12:39 AM",
-      "eta_minutes": 2,
-      "wait_display": "6s",
-      "status": "Served",
-      "completed_display": "12:39 AM"
-    }
-  ]
+  "history": []
 }
